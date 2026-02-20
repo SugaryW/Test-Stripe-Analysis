@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>试纸条智能分析系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 100%;
+            margin: 0 auto;
+            padding: 10px;
+        }
+
+        header {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            font-size: 24px;
+            color: #764ba2;
+            text-align: center;
+            margin-bottom: 5px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            font-size: 14px;
+        }
+
+        .main-content {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .camera-section {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            margin: 0 auto 15px;
+        }
+
+        #video, #canvas {
+            width: 100%;
+            border-radius: 10px;
+            background: #000;
+        }
+
+        #canvas {
+            display: none;
+        }
+
+        .camera-controls {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.secondary {
+            background: #6c757d;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 10px;
+            background: none;
+            border: none;
+            border-bottom: 3px solid transparent;
+            color: #666;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .tab.active {
+            color: #764ba2;
+            border-bottom-color: #764ba2;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .result-card {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 10px;
+        }
+
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .result-item:last-child {
+            border-bottom: none;
+        }
+
+        .result-label {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .result-value {
+            font-weight: bold;
+            color: #333;
+        }
+
+        .standard-input {
+            display: grid;
+            grid-template-columns: 1fr 1fr auto;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        input {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-top: 15px;
+        }
+
+        .grid-lines {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .grid-line-h {
+            position: absolute;
+            width: 100%;
+            border-top: 1px dashed #ddd;
+        }
+
+        .grid-line-v {
+            position: absolute;
+            height: 100%;
+            border-left: 1px dashed #ddd;
+        }
+
+        .detection-box {
+            position: absolute;
+            border: 2px solid #ff6b6b;
+            background: rgba(255, 107, 107, 0.1);
+            pointer-events: none;
+            display: none;
+        }
+
+        .detection-box.active {
+            display: block;
+        }
+
+        .detection-label {
+            position: absolute;
+            top: -20px;
+            left: 0;
+            background: #ff6b6b;
+            color: white;
+            padding: 2px 5px;
+            font-size: 12px;
+            border-radius: 3px;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #764ba2;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .history-list {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .history-item {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+
+        .alert {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            color: #856404;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            display: none;
+        }
+
+        .alert.show {
+            display: block;
+        }
+
+        .alert.success {
+            background: #d4edda;
+            border-color: #28a745;
+            color: #155724;
+        }
+
+        .alert.error {
+            background: #f8d7da;
+            border-color: #dc3545;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🧪 试纸条智能分析系统</h1>
+            <p class="subtitle">基于图像识别的定量分析解决方案</p>
+        </header>
+
+        <div class="main-content">
+            <!-- 摄像头区域 -->
+            <section class="camera-section">
+                <video id="video" autoplay playsinline></video>
+                <canvas id="canvas"></canvas>
+                <div class="detection-box" id="tLineBox">
+                    <span class="detection-label">T线</span>
+                </div>
+                <div class="detection-box" id="cLineBox">
+                    <span class="detection-label">C线</span>
+                </div>
+                <div class="camera-controls">
+                    <button onclick="startCamera()">📷 开启摄像头</button>
+                    <button onclick="captureImage()">📸 拍照分析</button>
+                    <button onclick="uploadImage()" class="secondary">📁 上传图片</button>
+                </div>
+                <input type="file" id="fileInput" accept="image/*" style="display: none;" onchange="handleFileSelect(event)">
+            </section>
+
+            <!-- 选项卡 -->
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('analysis')">分析结果</button>
+                <button class="tab" onclick="switchTab('standard')">标准曲线</button>
+                <button class="tab" onclick="switchTab('history')">历史记录</button>
+            </div>
+
+            <!-- 提示信息 -->
+            <div class="alert" id="alertBox"></div>
+
+            <!-- 分析结果页面 -->
+            <div id="analysis" class="tab-content active">
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                    <p>正在分析图像...</p>
+                </div>
+                
+                <div class="result-card">
+                    <h3 style="margin-bottom: 10px; color: #764ba2;">检测结果</h3>
+                    <div class="result-item">
+                        <span class="result-label">C线状态</span>
+                        <span class="result-value" id="cLineStatus">待检测</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">T线状态</span>
+                        <span class="result-value" id="tLineStatus">待检测</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">T线灰度值</span>
+                        <span class="result-value" id="tLineGray">-</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">C线灰度值</span>
+                        <span class="result-value" id="cLineGray">-</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">T/C比值</span>
+                        <span class="result-value" id="tcRatio">-</span>
+                    </div>
+                    <div class="result-item" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 15px; border-radius: 5px; margin-top: 10px;">
+                        <span class="result-label" style="color: white;">计算浓度</span>
+                        <span class="result-value" id="concentration" style="color: white; font-size: 18px;">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 标准曲线页面 -->
+            <div id="standard" class="tab-content">
+                <div class="result-card">
+                    <h3 style="margin-bottom: 10px; color: #764ba2;">标准曲线设置</h3>
+                    <div class="standard-input">
+                        <input type="number" id="stdConcentration" placeholder="标准浓度 (ng/mL)">
+                        <input type="number" id="stdGray" placeholder="T线灰度值">
+                        <button onclick="addStandardPoint()">添加</button>
+                    </div>
+                    <button onclick="clearStandardCurve()" class="secondary" style="width: 100%;">清除标准曲线</button>
+                </div>
+                
+                <div class="chart-container">
+                    <canvas id="standardChart"></canvas>
+                </div>
+            </div>
+
+            <!-- 历史记录页面 -->
+            <div id="history" class="tab-content">
+                <div class="result-card">
+                    <h3 style="margin-bottom: 10px; color: #764ba2;">检测历史</h3>
+                    <button onclick="clearHistory()" class="secondary" style="margin-bottom: 10px;">清除历史</button>
+                    <div class="history-list" id="historyList">
+                        <p style="color: #999; text-align: center;">暂无历史记录</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局变量
+        let video = document.getElementById('video');
+        let canvas = document.getElementById('canvas');
+        let ctx = canvas.getContext('2d');
+        let stream = null;
+        let standardCurve = [];
+        let history = [];
+
+        // 初始化
+        window.onload = function() {
+            loadStandardCurve();
+            loadHistory();
+            drawStandardChart();
+        };
+
+        // 开启摄像头
+        async function startCamera() {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { 
+                        facingMode: 'environment',
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    } 
+                });
+                video.srcObject = stream;
+                showAlert('摄像头已开启', 'success');
+            } catch (err) {
+                console.error('无法访问摄像头:', err);
+                showAlert('无法访问摄像头，请检查权限设置', 'error');
+            }
+        }
+
+        // 拍照分析
+        function captureImage() {
+            if (!stream) {
+                showAlert('请先开启摄像头', 'error');
+                return;
+            }
+
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0);
+            
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            analyzeImage(imageData);
+        }
+
+        // 上传图片
+        function uploadImage() {
+            document.getElementById('fileInput').click();
+        }
+
+        // 处理文件选择
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const img = new Image();
+                    img.onload = function() {
+                        canvas.width = img.width;
+                        canvas.height = img.height;
+                        ctx.drawImage(img, 0, 0);
+                        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                        analyzeImage(imageData);
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // 分析图像
+        function analyzeImage(imageData) {
+            document.getElementById('loading').classList.add('active');
+            
+            setTimeout(() => {
+                // 模拟图像分析过程
+                const result = detectLines(imageData);
+                
+                // 更新UI
+                updateResults(result);
+                
+                // 保存到历史
+                saveToHistory(result);
+                
+                document.getElementById('loading').classList.remove('active');
+                showAlert('分析完成', 'success');
+            }, 1500);
+        }
+
+        // 检测T线和C线（模拟）
+        function detectLines(imageData) {
+            // 这里使用模拟数据，实际应用中需要实现真实的图像处理算法
+            const tLineGray = Math.floor(Math.random() * 50) + 100; // 100-150
+            const cLineGray = Math.floor(Math.random() * 30) + 180; // 180-210
+            
+            return {
+                cLineExists: cLineGray > 150,
+                tLineExists: tLineGray > 80,
+                tLineGray: tLineGray,
+                cLineGray: cLineGray,
+                tcRatio: (tLineGray / cLineGray).toFixed(3),
+                concentration: calculateConcentration(tLineGray),
+                timestamp: new Date().toLocaleString()
+            };
+        }
+
+        // 计算浓度
+        function calculateConcentration(grayValue) {
+            if (standardCurve.length < 2) {
+                return '标准曲线不足';
+            }
+            
+            // 简单的线性插值（实际应用中可能需要更复杂的拟合）
+            const sortedCurve = standardCurve.sort((a, b) => a.gray - b.gray);
+            
+            for (let i = 0; i < sortedCurve.length - 1; i++) {
+                if (grayValue >= sortedCurve[i].gray && grayValue <= sortedCurve[i + 1].gray) {
+                    const ratio = (grayValue - sortedCurve[i].gray) / 
+                                  (sortedCurve[i + 1].gray - sortedCurve[i].gray);
+                    const concentration = sortedCurve[i].concentration + 
+                                        ratio * (sortedCurve[i + 1].concentration - sortedCurve[i].concentration);
+                    return concentration.toFixed(2) + ' ng/mL';
+                }
+            }
+            
+            return '超出范围';
+        }
+
+        // 更新结果显示
+        function updateResults(result) {
+            document.getElementById('cLineStatus').textContent = result.cLineExists ? '检测到' : '未检测到';
+            document.getElementById('tLineStatus').textContent = result.tLineExists ? '检测到' : '未检测到';
+            document.getElementById('tLineGray').textContent = result.tLineGray;
+            document.getElementById('cLineGray').textContent = result.cLineGray;
+            document.getElementById('tcRatio').textContent = result.tcRatio;
+            document.getElementById('concentration').textContent = result.concentration;
+        }
+
+        // 添加标准点
+        function addStandardPoint() {
+            const concentration = parseFloat(document.getElementById('stdConcentration').value);
+            const gray = parseFloat(document.getElementById('stdGray').value);
+            
+            if (isNaN(concentration) || isNaN(gray)) {
+                showAlert('请输入有效的数值', 'error');
+                return;
+            }
+            
+            standardCurve.push({ concentration, gray });
+            saveStandardCurve();
+            drawStandardChart();
+            
+            document.getElementById('stdConcentration').value = '';
+            document.getElementById('stdGray').value = '';
+            
+            showAlert('标准点已添加', 'success');
+        }
+
+        // 清除标准曲线
+        function clearStandardCurve() {
+            if (confirm('确定要清除所有标准曲线数据吗？')) {
+                standardCurve = [];
+                saveStandardCurve();
+                drawStandardChart();
+                showAlert('标准曲线已清除', 'success');
+            }
+        }
+
+        // 绘制标准曲线
+        function drawStandardChart() {
+            const chartCanvas = document.getElementById('standardChart');
+            if (!chartCanvas) return;
+            
+            const ctx = chartCanvas.getContext('2d');
+            const width = chartCanvas.width = chartCanvas.offsetWidth;
+            const height = chartCanvas.height = 300;
+            
+            // 清空画布
+            ctx.clearRect(0, 0, width, height);
+            
+            // 绘制坐标轴
+            ctx.strokeStyle = '#ddd';
+            ctx.lineWidth = 1;
+            
+            // 网格线
+            for (let i = 0; i <= 5; i++) {
+                const y = (height - 40) * i / 5 + 20;
+                ctx.beginPath();
+                ctx.moveTo(40, y);
+                ctx.lineTo(width - 20, y);
+                ctx.stroke();
+            }
+            
+            for (let i = 0; i <= 5; i++) {
+                const x = (width - 60) * i / 5 + 40;
+                ctx.beginPath();
+                ctx.moveTo(x, 20);
+                ctx.lineTo(x, height - 20);
+                ctx.stroke();
+            }
+            
+            // 坐标轴
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(40, height - 20);
+            ctx.lineTo(width - 20, height - 20);
+            ctx.moveTo(40, 20);
+            ctx.lineTo(40, height - 20);
+            ctx.stroke();
+            
+            // 标签
+            ctx.fillStyle = '#666';
+            ctx.font = '12px Arial';
+            ctx.fillText('灰度值', width / 2, height - 5);
+            ctx.save();
+            ctx.translate(15, height / 2);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText('浓度 (ng/mL)', 0, 0);
+            ctx.restore();
+            
+            if (standardCurve.length > 0) {
+                // 计算范围
+                const maxGray = Math.max(...standardCurve.map(p => p.gray));
+                const minGray = Math.min(...standardCurve.map(p => p.gray));
+                const maxConc = Math.max(...standardCurve.map(p => p.concentration));
+                const minConc = Math.min(...standardCurve.map(p => p.concentration));
+                
+                // 绘制数据点
+                ctx.fillStyle = '#764ba2';
+                standardCurve.forEach(point => {
+                    const x = 40 + (point.gray - minGray) / (maxGray - minGray) * (width - 60);
+                    const y = height - 20 - (point.concentration - minConc) / (maxConc - minConc) * (height - 40);
+                    
+                    ctx.beginPath();
+                    ctx.arc(x, y, 5, 0, 2 * Math.PI);
+                    ctx.fill();
+                    
+                    // 数值标签
+                    ctx.fillStyle = '#666';
+                    ctx.font = '10px Arial';
+                    ctx.fillText(`(${point.gray}, ${point.concentration})`, x + 10, y - 10);
+                    ctx.fillStyle = '#764ba2';
+                });
+                
+                // 绘制拟合线
+                if (standardCurve.length > 1) {
+                    ctx.strokeStyle = '#667eea';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    
+                    standardCurve.sort((a, b) => a.gray - b.gray).forEach((point, index) => {
+                        const x = 40 + (point.gray - minGray) / (maxGray - minGray) * (width - 60);
+                        const y = height - 20 - (point.concentration - minConc) / (maxConc - minConc) * (height - 40);
+                        
+                        if (index === 0) {
+                            ctx.moveTo(x, y);
+                        } else {
+                            ctx.lineTo(x, y);
+                        }
+                    });
+                    
+                    ctx.stroke();
+                }
+            } else {
+                ctx.fillStyle = '#999';
+                ctx.font = '14px Arial';
+                ctx.fillText('暂无标准曲线数据', width / 2 - 50, height / 2);
+            }
+        }
+
+        // 切换选项卡
+        function switchTab(tabName) {
+            // 切换选项卡按钮
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            // 切换内容
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            document.getElementById(tabName).classList.add('active');
+            
+            // 如果切换到标准曲线，重新绘制图表
+            if (tabName === 'standard') {
+                setTimeout(drawStandardChart, 100);
+            }
+        }
+
+        // 保存到历史记录
+        function saveToHistory(result) {
+            history.unshift(result);
+            if (history.length > 20) {
+                history = history.slice(0, 20);
+            }
+            localStorage.setItem('testHistory', JSON.stringify(history));
+            loadHistory();
+        }
+
+        // 加载历史记录
+        function loadHistory() {
+            const saved = localStorage.getItem('testHistory');
+            if (saved) {
+                history = JSON.parse(saved);
+                displayHistory();
+            }
+        }
+
+        // 显示历史记录
+        function displayHistory() {
+            const historyList = document.getElementById('historyList');
+            if (history.length === 0) {
+                historyList.innerHTML = '<p style="color: #999; text-align: center;">暂无历史记录</p>';
+                return;
+            }
+            
+            historyList.innerHTML = history.map((item, index) => `
+                <div class="history-item">
+                    <strong>${item.timestamp}</strong><br>
+                    T线灰度: ${item.tLineGray} | C线灰度: ${item.cLineGray}<br>
+                    浓度: <span style="color: #764ba2; font-weight: bold;">${item.concentration}</span>
+                </div>
+            `).join('');
+        }
+
+        // 清除历史记录
+        function clearHistory() {
+            if (confirm('确定要清除所有历史记录吗？')) {
+                history = [];
+                localStorage.removeItem('testHistory');
+                displayHistory();
+                showAlert('历史记录已清除', 'success');
+            }
+        }
+
+        // 保存标准曲线
+        function saveStandardCurve() {
+            localStorage.setItem('standardCurve', JSON.stringify(standardCurve));
+        }
+
+        // 加载标准曲线
+        function loadStandardCurve() {
+            const saved = localStorage.getItem('standardCurve');
+            if (saved) {
+                standardCurve = JSON.parse(saved);
+            }
+        }
+
+        // 显示提示信息
+        function showAlert(message, type = 'info') {
+            const alertBox = document.getElementById('alertBox');
+            alertBox.textContent = message;
+            alertBox.className = `alert show ${type}`;
+            
+            setTimeout(() => {
+                alertBox.classList.remove('show');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
